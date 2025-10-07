@@ -1,7 +1,6 @@
-import React, { useCallback, useMemo } from 'react';
-import { FlatList } from 'react-native';
+import React, { useCallback, useMemo, useState, useEffect } from 'react';
 import { useSelector } from 'react-redux';
-import { useNavigation } from '@react-navigation/native';
+import { FlatList, ListRenderItem } from 'react-native';
 import { RootState } from '../../../../../reducers';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import {
@@ -19,20 +18,44 @@ import Banner, {
   BannerAlertSeverity,
 } from '../../../../../component-library/components/Banners/Banner';
 import { Skeleton } from '../../../../../component-library/components/Skeleton';
+import TextFieldSearch from '../../../../../component-library/components/Form/TextFieldSearch/TextFieldSearch';
 import {
   AccountGroupWithOptInStatus,
   useRewardOptinSummary,
   WalletWithAccountGroupsWithOptInStatus,
 } from '../../hooks/useRewardOptinSummary';
 import { selectAvatarAccountType } from '../../../../../selectors/settings';
-import { selectIconSeedAddressByAccountGroupId } from '../../../../../selectors/multichainAccounts/accounts';
+import {
+  selectIconSeedAddressByAccountGroupId,
+  selectInternalAccountsByGroupId,
+} from '../../../../../selectors/multichainAccounts/accounts';
 import { ButtonVariants } from '../../../../../component-library/components/Buttons/Button';
 import RewardSettingsAccountGroup from './RewardSettingsAccountGroup';
-import Routes from '../../../../../constants/navigation/Routes';
+import { TextFieldSize } from '../../../../../component-library/components/Form/TextField';
+
+interface FlatListItem {
+  type: 'wallet' | 'accountGroup';
+  walletItem?: WalletWithAccountGroupsWithOptInStatus;
+  accountGroup?: AccountGroupWithOptInStatus;
+  evmAddress?: string;
+  allAddresses?: string[];
+}
 
 const RewardSettingsAccountGroupList: React.FC = () => {
   const tw = useTailwind();
-  const navigation = useNavigation();
+
+  // Search state
+  const [searchQuery, setSearchQuery] = useState('');
+  const [debouncedSearchQuery, setDebouncedSearchQuery] = useState('');
+
+  // Debounce search text with 300ms delay
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearchQuery(searchQuery);
+    }, 300);
+
+    return () => clearTimeout(timer);
+  }, [searchQuery]);
 
   // Move all expensive operations to parent component
   const avatarAccountType = useSelector(selectAvatarAccountType);
@@ -44,14 +67,27 @@ const RewardSettingsAccountGroupList: React.FC = () => {
     refresh: fetchOptInStatus,
   } = useRewardOptinSummary();
 
-  // Optimized keyExtractor function (moved before early returns)
-  const keyExtractor = useCallback(
-    (item: WalletWithAccountGroupsWithOptInStatus) =>
-      `wallet-${item.wallet?.metadata?.name || 'Unknown'}`,
-    [],
-  );
+  // Get all addresses for each account group
+  const allAddresses = useSelector((state: RootState) => {
+    const addresses: Record<string, string[]> = {};
+    byWallet.forEach((walletItem) => {
+      walletItem.groups.forEach((accountGroup) => {
+        try {
+          const accounts = selectInternalAccountsByGroupId(state)(
+            accountGroup.id,
+          );
+          addresses[accountGroup.id] = accounts
+            .map((account) => account.address)
+            .filter(Boolean);
+        } catch (error) {
+          addresses[accountGroup.id] = [];
+        }
+      });
+    });
+    return addresses;
+  });
 
-  // Create a memoized selector factory for EVM addresses
+  // Keep the original EVM address selector for backward compatibility
   const evmAddressSelectors = useMemo(() => {
     const selectors: Record<string, (state: RootState) => string | undefined> =
       {};
@@ -101,86 +137,175 @@ const RewardSettingsAccountGroupList: React.FC = () => {
     [],
   );
 
-  // Memoized callback factory for linking account groups
-  const createLinkHandler = useCallback(
-    (accountGroup: AccountGroupWithOptInStatus) => () => {
-      // Open modal with autoLink mode - toaster logic now handled by modal
-      navigation.navigate(Routes.MODAL.REWARDS_OPTIN_ACCOUNT_GROUP_MODAL, {
-        accountGroupId: accountGroup.id,
-        autoLink: true,
-      });
-    },
-    [navigation],
-  );
-
-  // Memoized callback factory for showing addresses
-  const createShowAddressesHandler = useCallback(
-    (accountGroup: AccountGroupWithOptInStatus) => () => {
-      navigation.navigate(Routes.MODAL.REWARDS_OPTIN_ACCOUNT_GROUP_MODAL, {
-        accountGroupId: accountGroup.id,
-        autoLink: false,
-      });
-    },
-    [navigation],
-  );
-
-  // Memoized render function with pre-computed data
-  const renderWalletWithAccountGroups = useCallback(
-    ({
-      walletItem,
-    }: {
-      walletItem: WalletWithAccountGroupsWithOptInStatus;
-    }) => (
+  // FlatList render functions
+  const renderWalletHeader = useCallback(
+    (walletItem: WalletWithAccountGroupsWithOptInStatus) => (
       <Box
-        key={`${walletItem.wallet?.metadata?.name || 'Unknown'}`}
-        twClassName="gap-4"
+        twClassName="flex-row items-center justify-between px-3 py-2"
+        flexDirection={BoxFlexDirection.Row}
+        alignItems={BoxAlignItems.Center}
+        justifyContent={BoxJustifyContent.Between}
       >
-        <Box
-          twClassName="flex-row items-center justify-between px-3"
-          flexDirection={BoxFlexDirection.Row}
-          alignItems={BoxAlignItems.Center}
-          justifyContent={BoxJustifyContent.Between}
+        <Text
+          variant={TextVariant.BodyMd}
+          fontWeight={FontWeight.Medium}
+          twClassName="text-alternative"
         >
-          <Text
-            variant={TextVariant.BodyMd}
-            fontWeight={FontWeight.Medium}
-            twClassName="text-alternative"
-          >
-            {walletItem.wallet?.metadata?.name || 'Unknown Wallet'}
-          </Text>
-        </Box>
-        <Box twClassName="gap-3">
-          {walletItem.groups.map((accountGroup) => (
-            <RewardSettingsAccountGroup
-              key={accountGroup.id}
-              accountGroup={accountGroup}
-              evmAddress={evmAddresses[accountGroup.id]}
-              avatarAccountType={avatarAccountType}
-              accountStatusText={getAccountStatusText(accountGroup)}
-              totalAccounts={
-                accountGroup.optedInAccounts.length +
-                accountGroup.optedOutAccounts.length
-              }
-              isLinkable={accountGroup.optedOutAccounts.length > 0}
-              onLinkAccountGroup={createLinkHandler(accountGroup)}
-              onShowAddresses={createShowAddressesHandler(accountGroup)}
-            />
-          ))}
-        </Box>
+          {walletItem.wallet?.metadata?.name || 'Unknown Wallet'}
+        </Text>
       </Box>
     ),
-    [
-      evmAddresses,
-      avatarAccountType,
-      getAccountStatusText,
-      createLinkHandler,
-      createShowAddressesHandler,
-    ],
+    [],
   );
+
+  const renderAccountGroup = useCallback(
+    (accountGroup: AccountGroupWithOptInStatus, evmAddress?: string) => (
+      <RewardSettingsAccountGroup
+        accountGroup={accountGroup}
+        evmAddress={evmAddress}
+        avatarAccountType={avatarAccountType}
+        accountStatusText={getAccountStatusText(accountGroup)}
+        totalAccounts={
+          accountGroup.optedInAccounts.length +
+          accountGroup.optedOutAccounts.length
+        }
+        isLinkable={accountGroup.optedOutAccounts.length > 0}
+      />
+    ),
+    [avatarAccountType, getAccountStatusText],
+  );
+
+  const renderFlatListItem: ListRenderItem<FlatListItem> = useCallback(
+    ({ item }) => {
+      if (item.type === 'wallet' && item.walletItem) {
+        return renderWalletHeader(item.walletItem);
+      }
+
+      if (item.type === 'accountGroup' && item.accountGroup) {
+        return renderAccountGroup(item.accountGroup, item.evmAddress);
+      }
+
+      return null;
+    },
+    [renderWalletHeader, renderAccountGroup],
+  );
+
+  const keyExtractor = useCallback((item: FlatListItem, index: number) => {
+    if (item.type === 'wallet' && item.walletItem) {
+      return `wallet-${item.walletItem.wallet?.id || index}`;
+    }
+
+    if (item.type === 'accountGroup' && item.accountGroup) {
+      return `accountGroup-${item.accountGroup.id}`;
+    }
+
+    return `item-${index}`;
+  }, []);
+
+  const ListEmptyComponent = useCallback(
+    () => (
+      <Box twClassName="py-8 px-4">
+        <Text
+          variant={TextVariant.BodyMd}
+          twClassName="text-center text-alternative"
+        >
+          {strings('rewards.settings.no_results_found')}
+        </Text>
+      </Box>
+    ),
+    [],
+  );
+
+  // Filter wallets and account groups based on search query and flatten for FlatList
+  const flatListData = useMemo(() => {
+    if (!debouncedSearchQuery.trim()) {
+      return byWallet;
+    }
+
+    const query = debouncedSearchQuery.toLowerCase().trim();
+
+    return byWallet
+      .map((walletItem) => {
+        const walletName =
+          walletItem.wallet?.metadata?.name?.toLowerCase() || '';
+        const walletMatches = walletName.includes(query);
+
+        const filteredGroups = walletItem.groups.filter((accountGroup) => {
+          const accountGroupName = accountGroup.name?.toLowerCase() || '';
+
+          // Check if account group name matches
+          if (accountGroupName.includes(query)) {
+            return true;
+          }
+
+          // Check if any account name matches
+          const accountNamesMatch = [
+            ...accountGroup.optedInAccounts,
+            ...accountGroup.optedOutAccounts,
+          ].some((account) => {
+            const accountName = account.metadata?.name?.toLowerCase() || '';
+            return accountName.includes(query);
+          });
+
+          if (accountNamesMatch) {
+            return true;
+          }
+
+          // Check if any address matches (EVM, Solana, etc.)
+          const addresses = allAddresses[accountGroup.id] || [];
+          const addressesMatch = addresses.some((address) =>
+            address.toLowerCase().includes(query),
+          );
+
+          if (addressesMatch) {
+            return true;
+          }
+
+          // Include if wallet name matches (for backward compatibility)
+          return walletMatches;
+        });
+
+        return {
+          ...walletItem,
+          groups: filteredGroups,
+        };
+      })
+      .filter((walletItem) => walletItem.groups.length > 0);
+  }, [byWallet, debouncedSearchQuery, allAddresses]);
+
+  // Flatten data for FlatList
+  const flattenedData = useMemo((): FlatListItem[] => {
+    const items: FlatListItem[] = [];
+
+    flatListData.forEach((walletItem) => {
+      // Add wallet header
+      items.push({
+        type: 'wallet',
+        walletItem,
+      });
+
+      // Add account groups
+      walletItem.groups.forEach((accountGroup) => {
+        items.push({
+          type: 'accountGroup',
+          accountGroup,
+          evmAddress: evmAddresses[accountGroup.id],
+          allAddresses: allAddresses[accountGroup.id],
+        });
+      });
+    });
+
+    return items;
+  }, [flatListData, evmAddresses, allAddresses]);
 
   if (isLoadingOptInSummary) {
     return (
       <Box twClassName="gap-3">
+        <TextFieldSearch
+          placeholder={strings('rewards.settings.search_placeholder')}
+          value=""
+          style={tw.style('mx-4')}
+        />
         {[...Array(3)].map((_, index) => (
           <Box
             key={index}
@@ -214,22 +339,29 @@ const RewardSettingsAccountGroupList: React.FC = () => {
     );
   }
 
-  // Tab-based account list
+  // Account list using FlatList for better performance
   return (
-    <FlatList
-      data={byWallet}
-      keyExtractor={keyExtractor}
-      renderItem={({ item }) =>
-        renderWalletWithAccountGroups({ walletItem: item })
-      }
-      showsVerticalScrollIndicator
-      contentContainerStyle={tw.style('gap-6 pt-4')}
-      removeClippedSubviews
-      maxToRenderPerBatch={10}
-      windowSize={10}
-      initialNumToRender={10}
-      updateCellsBatchingPeriod={50}
-    />
+    <Box twClassName="flex-1">
+      <Box twClassName="pb-4 px-2 pt-4">
+        <TextFieldSearch
+          placeholder={strings('rewards.settings.search_placeholder')}
+          value={searchQuery}
+          onChangeText={setSearchQuery}
+          showClearButton={!!searchQuery}
+          onPressClearButton={() => setSearchQuery('')}
+          size={TextFieldSize.Lg}
+          style={tw.style('bg-background-muted bg-background-default"')}
+        />
+      </Box>
+      <FlatList
+        data={flattenedData}
+        renderItem={renderFlatListItem}
+        keyExtractor={keyExtractor}
+        ListEmptyComponent={ListEmptyComponent}
+        contentContainerStyle={tw.style('flex-grow')}
+        showsVerticalScrollIndicator={false}
+      />
+    </Box>
   );
 };
 

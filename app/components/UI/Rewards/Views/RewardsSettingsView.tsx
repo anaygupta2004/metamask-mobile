@@ -14,8 +14,13 @@ import RewardSettingsAccountGroupList from '../components/Settings/RewardSetting
 import { useOptout } from '../hooks/useOptout';
 import { useSeasonStatus } from '../hooks/useSeasonStatus';
 import { useMetrics, MetaMetricsEvents } from '../../../hooks/useMetrics';
-import { ScrollView } from 'react-native';
+import { FlatList, ListRenderItem } from 'react-native';
 import { RewardsMetricsButtons } from '../utils';
+
+interface SettingsSection {
+  id: string;
+  type: 'header' | 'account-list' | 'opt-out';
+}
 
 const RewardsSettingsView: React.FC = () => {
   const tw = useTailwind();
@@ -24,6 +29,13 @@ const RewardsSettingsView: React.FC = () => {
   const { isLoading: isOptingOut, showOptoutBottomSheet } = useOptout();
   const { trackEvent, createEventBuilder } = useMetrics();
   const hasTrackedSettingsViewed = useRef(false);
+
+  // Create sections data for FlatList
+  const sectionsData: SettingsSection[] = [
+    { id: 'header', type: 'header' },
+    { id: 'account-list', type: 'account-list' },
+    { id: 'opt-out', type: 'opt-out' },
+  ];
 
   useSeasonStatus(); // this view doesnt have seasonstatus component so we need this if this data shouldn't be available.
 
@@ -49,16 +61,11 @@ const RewardsSettingsView: React.FC = () => {
     }
   }, [trackEvent, createEventBuilder]);
 
-  return (
-    <ErrorBoundary navigation={navigation} view="RewardsSettingsView">
-      <ScrollView
-        style={tw.style('flex-1')}
-        contentContainerStyle={tw.style('px-4 py-4')}
-        showsVerticalScrollIndicator={false}
-      >
-        <Box twClassName="gap-6">
-          {/* Section 1: Connect Multiple Accounts */}
-          <Box twClassName="gap-4">
+  const renderSection: ListRenderItem<SettingsSection> = ({ item }) => {
+    switch (item.type) {
+      case 'header':
+        return (
+          <Box twClassName="gap-4 px-4 pt-4">
             <Box twClassName="gap-2">
               <Text variant={TextVariant.HeadingMd}>
                 {strings('rewards.settings.subtitle')}
@@ -69,12 +76,18 @@ const RewardsSettingsView: React.FC = () => {
               </Text>
             </Box>
           </Box>
+        );
 
-          {/* Section 2: Account Tabs */}
-          <RewardSettingsAccountGroupList />
+      case 'account-list':
+        return (
+          <Box twClassName="px-4">
+            <RewardSettingsAccountGroupList />
+          </Box>
+        );
 
-          {/* Section 3: Opt Out */}
-          <Box twClassName="gap-4 flex-col">
+      case 'opt-out':
+        return (
+          <Box twClassName="gap-4 flex-col px-4 pb-4">
             <Box twClassName="gap-2">
               <Text variant={TextVariant.HeadingSm}>
                 {strings('rewards.optout.title')}
@@ -104,8 +117,24 @@ const RewardsSettingsView: React.FC = () => {
               }}
             />
           </Box>
-        </Box>
-      </ScrollView>
+        );
+
+      default:
+        return null;
+    }
+  };
+
+  return (
+    <ErrorBoundary navigation={navigation} view="RewardsSettingsView">
+      <FlatList
+        data={sectionsData}
+        renderItem={renderSection}
+        keyExtractor={(item) => item.id}
+        style={tw.style('flex-1')}
+        contentContainerStyle={tw.style('gap-6')}
+        showsVerticalScrollIndicator={false}
+        removeClippedSubviews={false}
+      />
     </ErrorBoundary>
   );
 };

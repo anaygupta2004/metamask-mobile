@@ -1,4 +1,4 @@
-import React, { memo } from 'react';
+import React, { memo, useCallback } from 'react';
 import { Pressable } from 'react-native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
 import {
@@ -23,6 +23,9 @@ import Icon, {
   IconName,
 } from '../../../../../component-library/components/Icons/Icon';
 import { AccountGroupWithOptInStatus } from '../../hooks/useRewardOptinSummary';
+import { useLinkAccountGroup } from '../../hooks/useLinkAccountGroup';
+import { useNavigation } from '@react-navigation/native';
+import Routes from '../../../../../constants/navigation/Routes';
 
 // Enhanced props interface with pre-computed data for performance
 interface RewardSettingsAccountGroupProps {
@@ -32,8 +35,6 @@ interface RewardSettingsAccountGroupProps {
   accountStatusText: string;
   totalAccounts: number;
   isLinkable: boolean;
-  onLinkAccountGroup: () => void;
-  onShowAddresses: () => void;
 }
 
 // Optimized and memoized component that receives pre-computed data
@@ -44,10 +45,21 @@ const RewardSettingsAccountGroup = memo<RewardSettingsAccountGroupProps>(
     avatarAccountType,
     accountStatusText,
     isLinkable,
-    onLinkAccountGroup,
-    onShowAddresses,
   }) => {
     const tw = useTailwind();
+    const { linkAccountGroup, isLoading } = useLinkAccountGroup();
+    const navigation = useNavigation();
+
+    // Inline handlers for each account group
+    const handleLinkAccountGroup = useCallback(async () => {
+      await linkAccountGroup(accountGroup.id);
+    }, [accountGroup.id, linkAccountGroup]);
+
+    const handleShowAddresses = useCallback(() => {
+      navigation.navigate(Routes.MODAL.REWARDS_OPTIN_ACCOUNT_GROUP_MODAL, {
+        accountGroupId: accountGroup.id,
+      });
+    }, [navigation, accountGroup.id]);
 
     // Early return after hooks to maintain hook order
     if (
@@ -105,7 +117,7 @@ const RewardSettingsAccountGroup = memo<RewardSettingsAccountGroupProps>(
                 pressed && 'bg-pressed',
               )
             }
-            onPress={onShowAddresses}
+            onPress={handleShowAddresses}
             testID={`rewards-account-addresses-${accountGroup.id}`}
           >
             <Icon name={IconName.QrCode} color={IconColor.Default} />
@@ -114,8 +126,9 @@ const RewardSettingsAccountGroup = memo<RewardSettingsAccountGroupProps>(
           <Button
             variant={ButtonVariant.Secondary}
             size={ButtonSize.Lg}
-            isDisabled={!isLinkable}
-            onPress={onLinkAccountGroup}
+            isDisabled={!isLinkable || isLoading}
+            isLoading={isLoading}
+            onPress={handleLinkAccountGroup}
           >
             {strings('rewards.link_account_group.link_account')}
           </Button>

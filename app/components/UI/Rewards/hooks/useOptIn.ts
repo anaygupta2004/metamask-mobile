@@ -7,12 +7,12 @@ import { MetaMetricsEvents, useMetrics } from '../../../hooks/useMetrics';
 import { UserProfileProperty } from '../../../../util/metrics/UserSettingsAnalyticsMetaData/UserProfileAnalyticsMetaData.types';
 import { selectMultichainAccountsState2Enabled } from '../../../../selectors/featureFlagController/multichainAccounts/enabledMultichainAccounts';
 import {
-  selectAccountGroupsByWallet,
   selectSelectedAccountGroup,
+  selectAccountGroupsByWallet,
   selectWalletByAccount,
 } from '../../../../selectors/multichainAccounts/accountTreeController';
-import Routes from '../../../../constants/navigation/Routes';
-import { useNavigation } from '@react-navigation/native';
+import { useLinkAccountGroup } from './useLinkAccountGroup';
+import { selectSelectedInternalAccount } from '../../../../selectors/accountsController';
 
 export interface UseOptinResult {
   /**
@@ -43,26 +43,23 @@ export interface UseOptinResult {
 export const useOptin = (): UseOptinResult => {
   const accountGroup = useSelector(selectSelectedAccountGroup);
   const [optinError, setOptinError] = useState<string | null>(null);
-  const navigation = useNavigation();
   const dispatch = useDispatch();
   const [optinLoading, setOptinLoading] = useState<boolean>(false);
   const { trackEvent, createEventBuilder, addTraitsToUser } = useMetrics();
-  const walletSections = useSelector(selectAccountGroupsByWallet);
-  const walletByAccount = useSelector(selectWalletByAccount);
+  const { linkAccountGroup } = useLinkAccountGroup(false);
+  const activeAccount = useSelector(selectSelectedInternalAccount);
+  const walletsMap = useSelector(selectWalletByAccount);
+  const accountGroupsByWallet = useSelector(selectAccountGroupsByWallet);
   const currentAccountWalletId = useMemo(
-    () => (accountGroup ? walletByAccount(accountGroup.id) : null),
-    [accountGroup, walletByAccount],
-  );
-  const currentWalletSection = useMemo(
-    () =>
-      walletSections?.find(
-        (section) => section.wallet.id === currentAccountWalletId?.id,
-      ),
-    [walletSections, currentAccountWalletId],
+    () => (activeAccount ? walletsMap(activeAccount.id)?.id : null),
+    [activeAccount, walletsMap],
   );
   const sideEffectAccountGroupIdToLink = useMemo(
-    () => currentWalletSection?.data?.[0]?.id,
-    [currentWalletSection],
+    () =>
+      accountGroupsByWallet?.find(
+        (accGroup) => accGroup.wallet.id === currentAccountWalletId,
+      )?.data?.[0]?.id,
+    [accountGroupsByWallet, currentAccountWalletId],
   );
   const multichainAccountsState2Enabled = useSelector(
     selectMultichainAccountsState2Enabled,
@@ -123,21 +120,11 @@ export const useOptin = (): UseOptinResult => {
       }
 
       if (multichainAccountsState2Enabled && sideEffectAccountGroupIdToLink) {
-        try {
-          if (
-            sideEffectAccountGroupIdToLink &&
-            sideEffectAccountGroupIdToLink !== accountGroup.id
-          ) {
-            navigation.navigate(
-              Routes.MODAL.REWARDS_OPTIN_ACCOUNT_GROUP_MODAL,
-              {
-                accountGroupId: accountGroup.id,
-                autoLink: true,
-              },
-            );
-          }
-        } catch {
-          // ignore error, we tried to opt in to rewards for the default account as well.
+        if (
+          sideEffectAccountGroupIdToLink &&
+          sideEffectAccountGroupIdToLink !== accountGroup.id
+        ) {
+          await linkAccountGroup(sideEffectAccountGroupIdToLink);
         }
       }
     },
@@ -149,7 +136,7 @@ export const useOptin = (): UseOptinResult => {
       sideEffectAccountGroupIdToLink,
       dispatch,
       addTraitsToUser,
-      navigation,
+      linkAccountGroup,
     ],
   );
 

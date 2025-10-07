@@ -1,10 +1,4 @@
-import React, {
-  useCallback,
-  useRef,
-  useMemo,
-  useEffect,
-  useContext,
-} from 'react';
+import React, { useCallback, useRef, useMemo } from 'react';
 import { FlatList, ActivityIndicator } from 'react-native';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import { useTailwind } from '@metamask/design-system-twrnc-preset';
@@ -16,11 +10,6 @@ import {
   BoxAlignItems,
   BoxJustifyContent,
 } from '@metamask/design-system-react-native';
-import Button, {
-  ButtonSize,
-  ButtonVariants,
-  ButtonWidthTypes,
-} from '../../../../../component-library/components/Buttons/Button';
 import Icon, {
   IconColor,
   IconName,
@@ -29,10 +18,6 @@ import BottomSheet, {
   BottomSheetRef,
 } from '../../../../../component-library/components/BottomSheets/BottomSheet';
 import BottomSheetHeader from '../../../../../component-library/components/BottomSheets/BottomSheetHeader';
-import {
-  ToastContext,
-  ToastVariants,
-} from '../../../../../component-library/components/Toast';
 import { strings } from '../../../../../../locales/i18n';
 import { AccountGroupId } from '@metamask/account-api';
 import { renderSlightlyLongAddress } from '../../../../../util/address';
@@ -44,7 +29,6 @@ import { RootState } from '../../../../../reducers';
 
 interface RouteParams {
   accountGroupId: AccountGroupId;
-  autoLink?: boolean;
 }
 
 interface AddressItem {
@@ -56,13 +40,12 @@ interface AddressItem {
 const RewardOptInAccountGroupModal: React.FC = () => {
   const navigation = useNavigation();
   const route = useRoute();
-  const { accountGroupId, autoLink = false } = route.params as RouteParams;
+  const { accountGroupId } = route.params as RouteParams;
   const tw = useTailwind();
   const accountGroupContext = useSelector((state: RootState) =>
     selectAccountGroupById(state, accountGroupId),
   );
   const sheetRef = useRef<BottomSheetRef>(null);
-  const { toastRef } = useContext(ToastContext);
   const { byWallet } = useRewardOptinSummary();
 
   const accountGroup = useMemo(
@@ -75,88 +58,9 @@ const RewardOptInAccountGroupModal: React.FC = () => {
     [byWallet, accountGroupId],
   );
 
-  // Link account group state and functions
-  const [isLinking, setIsLinking] = React.useState(false);
-  const [progress] = React.useState(null);
-
-  const linkAccountGroup = useCallback(async (_groupId: AccountGroupId) => {
-    try {
-      setIsLinking(true);
-
-      // TODO: Implement actual account group linking logic
-      // For now, simulate success after a delay
-      await new Promise((resolve) => setTimeout(resolve, 2000));
-
-      return { success: true };
-    } catch (error) {
-      return { success: false, error };
-    } finally {
-      setIsLinking(false);
-    }
-  }, []);
-
-  const cancelLinking = useCallback(() => {
-    setIsLinking(false);
-  }, []);
-
   const handleDismiss = useCallback(() => {
-    // Cancel linking if in progress
-    if (isLinking) {
-      cancelLinking();
-    }
     navigation.goBack();
-  }, [navigation, isLinking, cancelLinking]);
-
-  // Auto-link effect
-  useEffect(() => {
-    if (!accountGroup) return;
-    if (autoLink && accountGroup.optedOutAccounts.length > 0 && !progress) {
-      const startLinking = async () => {
-        const linkStatusReport = await linkAccountGroup(accountGroup.id);
-
-        // Update toast with result
-        if (linkStatusReport.success) {
-          toastRef?.current?.showToast({
-            variant: ToastVariants.Icon,
-            iconName: IconName.Check,
-            iconColor: IconColor.Success,
-            labelOptions: [
-              {
-                label: strings(
-                  'rewards.link_account_group.link_account_success',
-                  {
-                    accountName: accountGroup.name,
-                  },
-                ),
-                isBold: true,
-              },
-            ],
-            hasNoTimeout: false,
-          });
-        } else {
-          toastRef?.current?.showToast({
-            variant: ToastVariants.Icon,
-            iconName: IconName.CircleX,
-            iconColor: IconColor.Error,
-            labelOptions: [
-              {
-                label: strings(
-                  'rewards.link_account_group.link_account_error',
-                  {
-                    accountName: accountGroup.name,
-                  },
-                ),
-                isBold: true,
-              },
-            ],
-            hasNoTimeout: false,
-          });
-        }
-      };
-
-      startLinking();
-    }
-  }, [autoLink, accountGroup, linkAccountGroup, toastRef, progress]);
+  }, [navigation]);
 
   // Prepare address data grouped by linked/unlinked status
   const addressData = useMemo(() => {
@@ -242,16 +146,6 @@ const RewardOptInAccountGroupModal: React.FC = () => {
       )}
 
       <Box twClassName="p-4 gap-2">
-        {/* Progress information for auto-linking mode */}
-        {autoLink && isLinking && (
-          <Text variant={TextVariant.BodyMd}>
-            {strings('rewards.link_account_group.linking_progress', {
-              completed: 0,
-              total: 0,
-            })}
-          </Text>
-        )}
-
         {addressData.length > 0 && (
           <FlatList
             data={addressData}
@@ -259,17 +153,6 @@ const RewardOptInAccountGroupModal: React.FC = () => {
             renderItem={renderAddressItem}
             showsVerticalScrollIndicator
             style={tw.style('max-h-80')}
-          />
-        )}
-
-        {/* Cancel linking button */}
-        {autoLink && isLinking && (
-          <Button
-            variant={ButtonVariants.Secondary}
-            label={strings('rewards.link_account_group.cancel_linking')}
-            onPress={cancelLinking}
-            size={ButtonSize.Lg}
-            width={ButtonWidthTypes.Full}
           />
         )}
       </Box>

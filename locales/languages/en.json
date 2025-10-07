@@ -5982,7 +5982,9 @@
       "link_account_error_title": "Failed to add account",
       "link_account_button": "Add",
       "link_account_failed_error": "Failed to link account",
-      "link_account_unknown_error": "Unknown error occurred"
+      "link_account_unknown_error": "Unknown error occurred",
+      "search_placeholder": "Search by account name or a specific address",
+      "no_results_found": "No results found matching your search"
     },
 
     "optout": {
@@ -6074,12 +6076,8 @@
     "link_account_group": {
       "link_account": "Link account",
       "link_account_with_name": "Linked Addresses for {{accountName}}",
-      "linking_account": "Linking {{accountName}}...",
       "link_account_success": "{{accountName}} linked successfully",
       "link_account_error": "Failed to link one or more addresses for {{accountName}}",
-      "linking_progress": "Linking progress: {{completed}}/{{total}} accounts",
-      "linking_current_address": "Linking {{address}}...",
-      "cancel_linking": "Cancel Linking",
       "account_link_status": {
         "linked_singular": "{{count}} out of {{total}} address linked",
         "linked_plural": "{{count}} out of {{total}} addresses linked"
