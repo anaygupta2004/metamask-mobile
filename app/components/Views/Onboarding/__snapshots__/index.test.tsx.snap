@@ -1,15 +1,7 @@
 // Jest Snapshot v1, https://goo.gl/fbAQLP
 
 exports[`Onboarding should render correctly 1`] = `
-<RNCSafeAreaView
-  edges={
-    {
-      "bottom": "additive",
-      "left": "additive",
-      "right": "additive",
-      "top": "additive",
-    }
-  }
+<View
   style={
     [
       {
@@ -41,7 +33,7 @@ exports[`Onboarding should render correctly 1`] = `
             "alignItems": "center",
             "flex": 1,
             "justifyContent": "center",
-            "paddingVertical": 16,
+            "paddingVertical": 30,
           }
         }
       >
@@ -133,6 +125,7 @@ exports[`Onboarding should render correctly 1`] = `
             style={
               {
                 "flexDirection": "column",
+                "marginBottom": 16,
                 "rowGap": 16,
                 "width": "100%",
               }
@@ -234,19 +227,11 @@ exports[`Onboarding should render correctly 1`] = `
     }
   />
   <View />
-</RNCSafeAreaView>
+</View>
 `;
 
 exports[`Onboarding should render correctly with android 1`] = `
-<RNCSafeAreaView
-  edges={
-    {
-      "bottom": "additive",
-      "left": "additive",
-      "right": "additive",
-      "top": "additive",
-    }
-  }
+<View
   style={
     [
       {
@@ -370,6 +355,7 @@ exports[`Onboarding should render correctly with android 1`] = `
             style={
               {
                 "flexDirection": "column",
+                "marginBottom": 16,
                 "rowGap": 12,
                 "width": "100%",
               }
@@ -471,19 +457,11 @@ exports[`Onboarding should render correctly with android 1`] = `
     }
   />
   <View />
-</RNCSafeAreaView>
+</View>
 `;
 
 exports[`Onboarding should render correctly with large device and iphoneX 1`] = `
-<RNCSafeAreaView
-  edges={
-    {
-      "bottom": "additive",
-      "left": "additive",
-      "right": "additive",
-      "top": "additive",
-    }
-  }
+<View
   style={
     [
       {
@@ -515,7 +493,7 @@ exports[`Onboarding should render correctly with large device and iphoneX 1`] = 
             "alignItems": "center",
             "flex": 1,
             "justifyContent": "center",
-            "paddingVertical": 16,
+            "paddingVertical": 30,
           }
         }
       >
@@ -607,6 +585,7 @@ exports[`Onboarding should render correctly with large device and iphoneX 1`] = 
             style={
               {
                 "flexDirection": "column",
+                "marginBottom": 16,
                 "rowGap": 16,
                 "width": "100%",
               }
@@ -708,19 +687,11 @@ exports[`Onboarding should render correctly with large device and iphoneX 1`] = 
     }
   />
   <View />
-</RNCSafeAreaView>
+</View>
 `;
 
 exports[`Onboarding should render correctly with medium device and android 1`] = `
-<RNCSafeAreaView
-  edges={
-    {
-      "bottom": "additive",
-      "left": "additive",
-      "right": "additive",
-      "top": "additive",
-    }
-  }
+<View
   style={
     [
       {
@@ -844,6 +815,7 @@ exports[`Onboarding should render correctly with medium device and android 1`] =
             style={
               {
                 "flexDirection": "column",
+                "marginBottom": 16,
                 "rowGap": 12,
                 "width": "100%",
               }
@@ -945,5 +917,5 @@ exports[`Onboarding should render correctly with medium device and android 1`] =
     }
   />
   <View />
-</RNCSafeAreaView>
+</View>
 `;
